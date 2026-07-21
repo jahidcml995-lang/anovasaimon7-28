@@ -66,26 +66,6 @@ export function AnimeCard({ anime, className }: AnimeCardProps) {
                 {anime.type}
               </span>
             )}
-            {anime.validationStatus && anime.validationStatus !== 'AVAILABLE' && (
-              <span className={cn(
-                "text-[7px] md:text-[8px] font-black px-1.5 py-0.5 rounded shadow-[0_2px_4px_rgba(0,0,0,0.5)] tracking-wider uppercase shrink-0 border flex items-center gap-1",
-                anime.validationStatus === 'MEMBERS_ONLY' && "bg-red-500/90 text-white border-red-400/25",
-                anime.validationStatus === 'SUBSCRIPTION_REQUIRED' && "bg-amber-600/90 text-white border-amber-500/25",
-                anime.validationStatus === 'REGION_BLOCKED' && "bg-yellow-500/90 text-black border-yellow-400/25",
-                anime.validationStatus === 'PRIVATE' && "bg-zinc-800/90 text-zinc-300 border-zinc-700/25",
-                anime.validationStatus === 'EMBED_DISABLED' && "bg-purple-600/90 text-white border-purple-500/25",
-                anime.validationStatus === 'PLAYBACK_RESTRICTED' && "bg-orange-600/90 text-white border-orange-500/25",
-                anime.validationStatus === 'UNAVAILABLE' && "bg-rose-600/90 text-white border-rose-500/25"
-              )}>
-                {anime.validationStatus === 'MEMBERS_ONLY' && "🔴 MEMBERS ONLY"}
-                {anime.validationStatus === 'SUBSCRIPTION_REQUIRED' && "🟠 PREMIUM"}
-                {anime.validationStatus === 'REGION_BLOCKED' && "🟡 REGION LOCKED"}
-                {anime.validationStatus === 'PRIVATE' && "⚫ PRIVATE"}
-                {anime.validationStatus === 'EMBED_DISABLED' && "🔒 NO EMBED"}
-                {anime.validationStatus === 'PLAYBACK_RESTRICTED' && "⚠️ RESTRICTED"}
-                {anime.validationStatus === 'UNAVAILABLE' && "❌ UNAVAILABLE"}
-              </span>
-            )}
           </div>
 
           {anime.rating && (

@@ -124,7 +124,7 @@ export const LazyCategorySection = React.memo(function LazyCategorySection({ id,
       (entries) => {
         setIsIntersecting(entries[0].isIntersecting);
       },
-      { rootMargin: '300px' }
+      { rootMargin: '80px' }
     );
 
     if (containerRef.current) {
@@ -161,9 +161,15 @@ export const LazyCategorySection = React.memo(function LazyCategorySection({ id,
   };
 
   useEffect(() => {
+    let timer: any = null;
     if (isIntersecting && !loaded && !loading) {
-      loadData();
+      timer = setTimeout(() => {
+        loadData();
+      }, 200); // 200ms debounce to avoid loading sections scrolled past rapidly
     }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [isIntersecting, loaded, loading]);
 
   useEffect(() => {
@@ -313,6 +319,7 @@ export function Home() {
   const [catalogItems, setCatalogItems] = useState<Anime[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [hasMoreCatalog, setHasMoreCatalog] = useState(true);
+  const [showManualLoadMore, setShowManualLoadMore] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
   const [catalogSearch, setCatalogSearch] = useState('');
 
@@ -320,6 +327,7 @@ export function Home() {
   const isFetchingRef = useRef(false);
   const catalogShownIdsRef = useRef<Set<string>>(new Set());
   const consecutiveEmptyPagesRef = useRef(0);
+  const consecutiveDuplicatePagesRef = useRef(0);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -393,11 +401,12 @@ export function Home() {
 
   // 2. Main Explore Paginated Catalog Fetcher (Load More / Infinite Scroll)
   const loadNextCatalogPage = async () => {
-    if (isFetchingRef.current || !hasMoreCatalog) return;
+    if (isFetchingRef.current || !hasMoreCatalog || showManualLoadMore) return;
     isFetchingRef.current = true;
     setCatalogLoading(true);
     
     const pageToFetch = catalogPageRef.current;
+    let shouldReleaseLockImmediately = true;
     try {
       let keywordToSearch = catalogSearch.trim();
       let filterOpts: any = {};
@@ -423,32 +432,42 @@ export function Home() {
           setCatalogItems(prev => [...prev, ...uniqueIncoming]);
           catalogPageRef.current = pageToFetch + 1;
           consecutiveEmptyPagesRef.current = 0;
+          consecutiveDuplicatePagesRef.current = 0;
         } else if (mapped.length === 0) {
           if (!keywordToSearch) {
             // Empty catalog search, try the next letter page
             consecutiveEmptyPagesRef.current += 1;
-            if (consecutiveEmptyPagesRef.current >= 50) {
-              setHasMoreCatalog(false);
+            catalogPageRef.current = pageToFetch + 1;
+            if (consecutiveEmptyPagesRef.current >= 5) {
+              setShowManualLoadMore(true);
             } else {
-              catalogPageRef.current = pageToFetch + 1;
+              shouldReleaseLockImmediately = false;
               setTimeout(() => {
+                isFetchingRef.current = false;
                 loadNextCatalogPage();
-              }, 150);
+              }, 350);
             }
           } else {
             setHasMoreCatalog(false);
           }
         } else {
-          // All items returned were duplicates, try next page automatically
+          // All items returned were duplicates, try next page automatically but limit recursion
+          consecutiveDuplicatePagesRef.current += 1;
           catalogPageRef.current = pageToFetch + 1;
-          setTimeout(() => {
-            loadNextCatalogPage();
-          }, 150);
+          if (consecutiveDuplicatePagesRef.current >= 5) {
+            setShowManualLoadMore(true);
+          } else {
+            shouldReleaseLockImmediately = false;
+            setTimeout(() => {
+              isFetchingRef.current = false;
+              loadNextCatalogPage();
+            }, 350);
+          }
         }
 
         if (!keywordToSearch) {
-          if (consecutiveEmptyPagesRef.current >= 50) {
-            setHasMoreCatalog(false);
+          if (consecutiveEmptyPagesRef.current >= 5) {
+            setShowManualLoadMore(true);
           }
         } else {
           if (res.page >= res.pages || mapped.length === 0) {
@@ -461,8 +480,10 @@ export function Home() {
     } catch (e) {
       console.error("Failed to fetch next catalog page:", e);
     } finally {
-      isFetchingRef.current = false;
-      setCatalogLoading(false);
+      if (shouldReleaseLockImmediately) {
+        isFetchingRef.current = false;
+        setCatalogLoading(false);
+      }
     }
   };
 
@@ -474,9 +495,11 @@ export function Home() {
       
       setCatalogItems([]);
       setHasMoreCatalog(true);
+      setShowManualLoadMore(false);
       catalogPageRef.current = 1;
       catalogShownIdsRef.current = new Set();
       consecutiveEmptyPagesRef.current = 0;
+      consecutiveDuplicatePagesRef.current = 0;
       isFetchingRef.current = false;
       
       const fetchPageOne = async () => {
@@ -540,14 +563,14 @@ export function Home() {
     if (!sentinel) return;
 
     const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && !isFetchingRef.current && hasMoreCatalog) {
+      if (entries[0].isIntersecting && !isFetchingRef.current && hasMoreCatalog && !showManualLoadMore) {
         loadNextCatalogPage();
       }
     }, { rootMargin: '400px' });
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMoreCatalog, activeFilter, catalogSearch]);
+  }, [hasMoreCatalog, activeFilter, catalogSearch, showManualLoadMore]);
 
   if (loading && trending.length === 0) {
     return (
@@ -745,6 +768,23 @@ export function Home() {
 
             {/* Loading sentinel and indicators */}
             <div ref={sentinelRef} className="pt-8 pb-4 flex flex-col items-center justify-center gap-3">
+              {showManualLoadMore && hasMoreCatalog && (
+                <button
+                  id="load-more-catalog-btn"
+                  onClick={() => {
+                    consecutiveEmptyPagesRef.current = 0;
+                    consecutiveDuplicatePagesRef.current = 0;
+                    setShowManualLoadMore(false);
+                    setTimeout(() => {
+                      loadNextCatalogPage();
+                    }, 50);
+                  }}
+                  className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#00e5ff] to-cyan-500 text-black text-xs font-black uppercase tracking-wider shadow-[0_0_15px_rgba(0,229,255,0.3)] hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer"
+                >
+                  Load More Anime
+                </button>
+              )}
+
               {catalogLoading && (
                 <div className="flex flex-col items-center justify-center py-6 gap-2">
                   <div className="relative w-8 h-8">

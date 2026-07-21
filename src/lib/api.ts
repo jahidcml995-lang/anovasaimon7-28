@@ -1884,17 +1884,12 @@ export const api = {
         let queryKeyword = 'a';
         let targetPage = 2;
 
-        if (page === 2) {
-          queryKeyword = 'a';
-          targetPage = 2;
-        } else {
-          const offset = page - 3;
-          // Query each letter of the alphabet for 3 pages sequentially
-          const letterIndex = Math.floor(offset / 3) + 1;
-          const alphabetIndex = letterIndex % alphabet.length;
-          queryKeyword = alphabet[alphabetIndex];
-          targetPage = (offset % 3) + 1;
-        }
+        const offset = page - 2;
+        const pagesPerLetter = 15;
+        const letterIndex = Math.floor(offset / pagesPerLetter);
+        const alphabetIndex = letterIndex % alphabet.length;
+        queryKeyword = alphabet[alphabetIndex];
+        targetPage = (offset % pagesPerLetter) + 2; // Avoid page 1 since it contains overlapping popular duplicates
 
         let url = `/anime/search?keyword=${encodeURIComponent(queryKeyword)}&page=${targetPage}`;
         if (filters.type) url += `&type=${filters.type}`;

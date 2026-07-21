@@ -2139,7 +2139,7 @@ export function Watch() {
     // Background ID resolution to update cached mapping without blocking
     resolveAnimeIdentifiers(id || '').then((resolved) => {
       if (resolved) {
-        const syncIds = getBestAvailableIdsSync(id || '', null);
+        const syncIds = getBestAvailableIdsSync(id || '', resolvedIds);
         const hasIdChange = 
           resolved.anilistId !== syncIds.anilistId || 
           resolved.animoId !== syncIds.animoId || 
@@ -2205,7 +2205,7 @@ export function Watch() {
     // Clear last success parameters so automatic recovery can run
     lastSuccessParamsRef.current = null;
 
-    const ids = forcedIdentifiers || resolvedIds || (id ? resolvedIdsCache.get(id) : null) || getBestAvailableIdsSync(id || '', null);
+    const ids = forcedIdentifiers || resolvedIds || (id ? resolvedIdsCache.get(id) : null) || getBestAvailableIdsSync(id || '', resolvedIds);
     
     // Perform parallel background checks on alternative servers to avoid resetting the iframe multiple times
     console.log("[Playback Failover] Checking alternative servers in background...");
@@ -2434,7 +2434,7 @@ export function Watch() {
       return;
     }
 
-    if (userHasStartedPlayback && !verifiedPlaybackUrl && !isCustomEpisode) {
+    if (userHasStartedPlayback && !verifiedPlaybackUrl && !isCustomEpisode && !isUsingAnovaBackup) {
       timer = setTimeout(async () => {
          console.warn("[Failover] Acquiring streaming links exceeded 4.5-second threshold. Force retrying playback pipeline...");
         
@@ -2477,7 +2477,7 @@ export function Watch() {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [id, episode, server, currentIdType, malRetryCount, userHasStartedPlayback, verifiedPlaybackUrl, isCustomEpisode, resolvedIds]);
+  }, [id, episode, server, currentIdType, malRetryCount, userHasStartedPlayback, verifiedPlaybackUrl, isCustomEpisode, resolvedIds, isUsingAnovaBackup]);
 
   // Admin Diagnostics & Failover Engine state variables
   const [debugMode, setDebugMode] = useState(false);
@@ -2570,9 +2570,9 @@ export function Watch() {
       return;
     }
 
-    if (userHasStartedPlayback && verifiedPlaybackUrl && !isCustomEpisode && !verificationInProgress) {
+    if (userHasStartedPlayback && verifiedPlaybackUrl && !isCustomEpisode && !verificationInProgress && !isUsingAnovaBackup) {
       timer = setTimeout(() => {
-        const currentSyncIdsCheck = getBestAvailableIdsSync(id || '', resolvedIds);
+         const currentSyncIdsCheck = getBestAvailableIdsSync(id || '', resolvedIds);
         const stillPlayingSuccessfully = 
           lastSuccessParamsRef.current &&
           lastSuccessParamsRef.current.id === (id || '') &&
@@ -2592,7 +2592,7 @@ export function Watch() {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [verifiedPlaybackUrl, userHasStartedPlayback, server, currentIdType, malRetryCount, verificationInProgress, resolvedIds]);
+  }, [verifiedPlaybackUrl, userHasStartedPlayback, server, currentIdType, malRetryCount, verificationInProgress, resolvedIds, isUsingAnovaBackup]);
 
   // Dynamic Event-Driven Player Integrations (Auto-Next & Auto-Failover via postMessage)
   useEffect(() => {
